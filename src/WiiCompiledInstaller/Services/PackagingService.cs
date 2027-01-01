@@ -33,7 +33,7 @@ public sealed class PackagingService
         IProgress<string> progress, CancellationToken ct)
     {
         // 1. stage build outputs (Dawn links shared, so its DLL ships too)
-        foreach (var name in new[] { "WiiCompiled.exe", "RetroRewind.exe", "webgpu_dawn.dll", "libpng16.dll", "z.dll" })
+        foreach (var name in new[] { "WiiCompiled.exe", "RetroRewind.exe", "webgpu_dawn.dll", "libpng16.dll", "zlib1.dll" })
         {
             var built = Path.Combine(_layout.NativeBuildUwp, name);
             if (!File.Exists(built))
@@ -112,8 +112,12 @@ public sealed class PackagingService
         if (!Directory.Exists(root)) return null;
         foreach (var dir in Directory.EnumerateDirectories(root).OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase))
         {
-            var crt = Path.Combine(dir, "x64", "Microsoft.VC143.CRT");
-            if (File.Exists(Path.Combine(crt, "vcruntime140.dll"))) return crt;
+            var x64 = Path.Combine(dir, "x64");
+            if (!Directory.Exists(x64)) continue;
+            // VS 2022 ships Microsoft.VC143.CRT, VS 18 (MSVC 14.5x) ships VC145.
+            foreach (var crt in Directory.EnumerateDirectories(x64, "Microsoft.VC*.CRT")
+                         .OrderByDescending(d => d, StringComparer.OrdinalIgnoreCase))
+                if (File.Exists(Path.Combine(crt, "vcruntime140.dll"))) return crt;
         }
         return null;
     }
